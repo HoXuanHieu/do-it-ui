@@ -1,0 +1,45 @@
+/* Training module (reuses .workout-week / .workout-item from health.css) */
+.pill-row { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.4rem 0; }
+.pill-btn {
+  font: inherit; font-size: 0.85rem; padding: 0.3rem 0.8rem; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text);
+}
+.pill-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+
+.wizard fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 0.4rem; }
+.wizard legend { font-weight: 600; margin-bottom: 0.4rem; }
+.choice-grid { display: grid; gap: 0.5rem; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.choice {
+  display: grid; gap: 0.15rem; text-align: left; font: inherit; padding: 0.6rem 0.75rem; border-radius: 10px; cursor: pointer;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text);
+}
+.choice.active { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); background: color-mix(in srgb, var(--primary) 8%, var(--surface)); }
+
+.plan-day { display: grid; gap: 0.5rem; }
+.plan-day-title { font: inherit; padding: 0.3rem 0.5rem; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); min-width: 0; flex: 1 1 160px; max-width: 280px; }
+
+.item-list { display: grid; gap: 0.4rem; }
+.item-row { padding: 0.45rem 0.6rem; border-radius: 8px; background: var(--bg); }
+.item-row.done { background: var(--success-bg); }
+.item-row.done .item-name { text-decoration: line-through; color: var(--success); }
+.item-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.6rem; }
+.item-head input[type='checkbox'] { width: 1.1rem; height: 1.1rem; accent-color: var(--primary); }
+.item-name { font-weight: 600; text-align: left; }
+.item-head > .danger { margin-left: auto; }
+.item-edit { display: flex; flex-wrap: wrap; align-items: end; gap: 0.5rem 0.75rem; margin-top: 0.5rem; }
+.item-edit label { display: grid; gap: 0.2rem; font-size: 0.8rem; color: var(--muted); }
+.item-edit label.grow { flex: 1 1 180px; }
+.item-edit input:not([type='checkbox']) { font: inherit; padding: 0.35rem 0.5rem; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
+
+.exercise-details { flex-basis: 100%; display: grid; gap: 0.3rem; font-size: 0.875rem; }
+.exercise-details ol { margin: 0; padding-left: 1.25rem; display: grid; gap: 0.2rem; }
+
+.add-exercise { display: grid; gap: 0.5rem; }
+.lib-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; max-height: 280px; overflow-y: auto; }
+.lib-list li { padding: 0.3rem 0.5rem; border-radius: 8px; background: var(--bg); }
+
+.plain { list-style: none; margin: 0; padding: 0; }
+.workout-item .plain { display: grid; gap: 0.15rem; }
+.burn-bar { display: inline-block; height: 8px; border-radius: 4px; background: #e8590c; vertical-align: middle; }
+.plan-card-icon { font-size: 1.5rem; }
+.plan-card .pill-btn { cursor: inherit; padding: 0.15rem 0.6rem; font-size: 0.8rem; }

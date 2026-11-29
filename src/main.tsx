@@ -7,6 +7,7 @@ import './styles/calendar.css'
 import './styles/finance.css'
 import './styles/goals.css'
 import './styles/health.css'
+import './styles/training.css'
 
 await initLanguage()
 
