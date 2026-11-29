@@ -15,13 +15,13 @@ import {
   ACTIVITY, BMI_LABEL, CONDITIONS, GOALS, labelOf, num, parseNum, SEXES,
   useAddMeasurement, useDeleteProfile, useHealthProfiles, useMeasurements, useRemoveMeasurement, useUpdateProfile, withCheckIn,
 } from './queries'
-import { WorkoutTab } from './WorkoutTab'
+import { ActivityTab } from './ActivityTab'
 import { bodyStats, FAT_LEVEL_LABEL } from './catalog'
 
 const TABS: { value: string; label: Key }[] = [
   { value: 'overview', label: 'Đánh giá' },
   { value: 'nutrition', label: 'Chế độ ăn' },
-  { value: 'workouts', label: 'Tập luyện' },
+  { value: 'activity', label: 'Vận động & calo' },
   { value: 'progress', label: 'Theo dõi chỉ số' },
 ]
 
@@ -37,7 +37,7 @@ function checkInDue(p: HealthProfileDto) {
   return !!p.checkInEveryDays && days != null && days >= p.checkInEveryDays
 }
 
-/** /health/:id?tab=overview|nutrition|workouts|progress */
+/** /health/:id?tab=overview|nutrition|activity|progress */
 export function HealthProfilePage() {
   const { id } = useParams()
   const navigate = useNavigate()
@@ -90,7 +90,7 @@ export function HealthProfilePage() {
 
       {tab === 'overview' && <OverviewTab p={p} />}
       {tab === 'nutrition' && <NutritionTab p={p} />}
-      {tab === 'workouts' && <WorkoutTab p={p} />}
+      {tab === 'activity' && <ActivityTab p={p} />}
       {tab === 'progress' && <ProgressTab p={p} />}
 
       <Disclaimer />
