@@ -31,7 +31,7 @@ document.addEventListener('visibilitychange', () => document.hidden && lockFinan
 window.addEventListener('blur', lockFinance)
 
 /** True while the current user has unlocked finance. Each caller counts as a "finance view" for the idle timer. */
-export function useFinanceUnlocked() {
+function useFinanceUnlocked() {
   const userId = useAuth().user?.id ?? null
   useEffect(() => {
     if (mounted === 0 && leftAt && Date.now() - leftAt > IDLE_MS) lockFinance()
@@ -142,16 +142,18 @@ function PinPad() {
   const [fails, setFails] = useState(0)
   const busy = pin.length === 6 // verifying; reset to '' on failure
 
-  useEffect(() => {
-    if (pin.length !== 6) return
+  const type = (value: string) => {
+    const next = value.replace(/\D/g, '').slice(0, 6)
+    setPin(next)
+    if (next.length !== 6) return
     setError('')
-    authApi.verifyFinancePin(pin).then(unlock, async (e) => {
+    authApi.verifyFinancePin(next).then(unlock, async (e) => {
       setPin('')
       setFails((n) => n + 1)
       if (e instanceof ApiError && e.problem.code === 'pin_locked') await queryClient.invalidateQueries({ queryKey: pinKey })
       else setError(applyServerErrors(e))
     })
-  }, [pin]) // eslint-disable-line react-hooks/exhaustive-deps
+  }
 
   return (
     // A <form> so the Modal's initial-focus query finds the input.
@@ -174,7 +176,7 @@ function PinPad() {
           readOnly={busy} // not disabled: keeps focus so the next try can be typed straight away
           aria-label={t('Mã PIN tài chính')}
           value={pin}
-          onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
+          onChange={(e) => type(e.target.value)}
         />
       </label>
       {error && <p className="form-error" role="alert">{error}</p>}
