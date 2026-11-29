@@ -9,6 +9,7 @@ import { useEventsInRange } from '../calendar/queries'
 import { usePreferences } from '../account/queries'
 import { ProgressBar } from '../finance/components'
 import { monthKeyOf, monthRange, useBudget, useSummary } from '../finance/queries'
+import { FinanceBlur } from '../finance/pin'
 import { addDays, formatTime, startOfDay, toDateKey } from '../../lib/dates'
 import { formatMoney } from '../../lib/money'
 import { activeByUrgency, daysLeft, nextStep, progressOf, useGoals } from '../goals/queries'
@@ -28,8 +29,12 @@ export function DashboardPage() {
       {/* FR-DASH-001: remaining widgets are wired up as their modules land (Sprint 3–6). */}
       <div className="grid dash-grid">
         <TodaySchedule day={today} />
-        <FinanceToday day={today} />
-        <MonthBudget day={today} />
+        <FinanceBlur>
+          <FinanceToday day={today} />
+        </FinanceBlur>
+        <FinanceBlur>
+          <MonthBudget day={today} />
+        </FinanceBlur>
         <GoalsToday />
         {(['Sức khỏe hôm nay'] as const).map((k) => (
           <section key={k} className="card">

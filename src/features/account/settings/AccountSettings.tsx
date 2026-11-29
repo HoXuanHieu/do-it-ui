@@ -8,6 +8,7 @@ import { applyServerErrors, PASSWORD_HINT } from '../../../lib/forms'
 import { useAuth } from '../../auth/AuthContext'
 import { changePasswordSchema, type ChangePasswordForm } from '../../auth/schemas'
 import { PreferencesCard } from './PreferencesCard'
+import { FinancePinCard } from '../../finance/pin'
 import { Select } from '../../../components/Select'
 
 /** Settings › Tài khoản: region, notifications, password (FR-SH-004 + FR-AUTH-005). */
@@ -41,6 +42,7 @@ export function AccountSettings() {
         )}
       </PreferencesCard>
       <ChangePasswordCard />
+      <FinancePinCard />
     </div>
   )
 }
