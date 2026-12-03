@@ -14,6 +14,13 @@
   border: 1px solid var(--border); background: var(--surface); color: var(--text);
 }
 .choice.active { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); background: color-mix(in srgb, var(--primary) 8%, var(--surface)); }
+.shape-grid { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 0.4rem; }
+.shape-grid small { font-size: 0.72rem; line-height: 1.25; }
+.shape-card { justify-items: center; text-align: center; padding: 0.4rem 0.4rem 0.6rem; }
+.shape-art { width: 100%; max-width: 120px; aspect-ratio: 100 / 240; border-radius: 8px; display: block; }
+.shape-photo { display: flex; flex-direction: column; align-items: center; justify-content: space-between; background: #efe4d6; padding: 6% 4% 5%; box-sizing: border-box; }
+.shape-photo .shape-body { height: 80%; width: auto; max-width: 100%; object-fit: contain; }
+.shape-photo .shape-icon { height: 13%; width: auto; object-fit: contain; }
 
 .plan-day { display: grid; gap: 0.5rem; }
 .plan-day-title { font: inherit; padding: 0.3rem 0.5rem; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); min-width: 0; flex: 1 1 160px; max-width: 280px; }

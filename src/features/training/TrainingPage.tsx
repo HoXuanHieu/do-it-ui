@@ -19,7 +19,8 @@ const draftFrom = (plan: TrainingPlanDto, day: PlanDay, date: string): SessionSt
   },
 })
 
-const goalOf = (p: TrainingPlanDto) => GOALS.find((g) => g.value === p.goal)!
+const goalIcon = (p: TrainingPlanDto) => GOALS.find((g) => p.goals.includes(g.value))?.icon ?? '🏋️'
+const goalLabel = (p: TrainingPlanDto) => GOALS.filter((g) => p.goals.includes(g.value)).map((g) => t(g.label)).join(', ')
 
 /** /training: the user's training plans as cards; a card opens the plan. */
 export function TrainingPage() {
@@ -60,10 +61,10 @@ export function TrainingPage() {
             <Link key={p.id} className="card health-card plan-card" to={`/training/${p.id}`}>
               <div className="row-between">
                 <h3>{p.name}</h3>
-                <span aria-hidden className="plan-card-icon">{goalOf(p).icon}</span>
+                <span aria-hidden className="plan-card-icon">{goalIcon(p)}</span>
               </div>
               <p className="muted">
-                {t(goalOf(p).label)} · {t(LEVELS.find((l) => l.value === p.level)!.label)} · {t(PLACES.find((x) => x.value === p.place)!.label)}
+                {goalLabel(p)} · {t(LEVELS.find((l) => l.value === p.level)!.label)} · {t(PLACES.find((x) => x.value === p.place)!.label)}
               </p>
               <p>{t('{n} buổi/tuần', { n: p.days.length })} · {p.minutesPerSession} {t('phút')}</p>
               <div className="pill-row" aria-label={t('Ngày tập')}>
@@ -107,9 +108,9 @@ export function TrainingPlanPage() {
       {back}
       <header className="page-header row-between wrap">
         <div>
-          <h1>{goalOf(plan).icon} {plan.name}</h1>
+          <h1>{goalIcon(plan)} {plan.name}</h1>
           <p className="muted">
-            {t(goalOf(plan).label)} · {t(LEVELS.find((l) => l.value === plan.level)!.label)} · {t(PLACES.find((p) => p.value === plan.place)!.label)} ·{' '}
+            {goalLabel(plan)} · {t(LEVELS.find((l) => l.value === plan.level)!.label)} · {t(PLACES.find((p) => p.value === plan.place)!.label)} ·{' '}
             {t('{n} buổi/tuần', { n: plan.days.length })} · {plan.minutesPerSession} {t('phút')}
           </p>
           {profile ? (
