@@ -7,6 +7,8 @@ const ICONS = {
     </>
   ),
   health: <path d="M12 20s-7-4.4-9.2-8.8A5 5 0 0 1 12 6.5a5 5 0 0 1 9.2 4.7C19 15.6 12 20 12 20z" />,
+  // dumbbell
+  training: <path d="M6 7v10M3 9.5v5M18 7v10M21 9.5v5M6 12h12" />,
   finance: (
     <>
       <rect x="3" y="6" width="18" height="14" rx="2" />

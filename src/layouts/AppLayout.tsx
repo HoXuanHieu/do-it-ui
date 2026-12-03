@@ -11,6 +11,7 @@ const NAV: { to: string; label: Key; icon: NavIconName; end?: boolean }[] = [
   { to: '/', label: 'Tổng quan', icon: 'home', end: true },
   { to: '/calendar', label: 'Lịch & Sự kiện', icon: 'calendar' },
   { to: '/health', label: 'Sức khỏe', icon: 'health' },
+  { to: '/training', label: 'Luyện tập', icon: 'training' },
   { to: '/finance', label: 'Tài chính', icon: 'finance' },
   { to: '/goals', label: 'Mục tiêu', icon: 'goals' },
 ]
