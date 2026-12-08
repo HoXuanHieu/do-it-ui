@@ -3,6 +3,7 @@ import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { NavIcon, type NavIconName } from '../components/NavIcon'
 import { useAvatarUrl, useLanguageSync, useProfile, useThemeSync } from '../features/account/queries'
 import { useAuth } from '../features/auth/AuthContext'
+import { LegalLinks } from '../features/legal/LegalPage'
 import { MedicationReminderPopup } from '../features/health/MedicationReminder'
 import { NotificationsNavLink } from '../features/notifications/NotificationsNavLink'
 
@@ -10,6 +11,7 @@ const NAV: { to: string; label: Key; icon: NavIconName; end?: boolean }[] = [
   { to: '/', label: 'Tổng quan', icon: 'home', end: true },
   { to: '/calendar', label: 'Lịch & Sự kiện', icon: 'calendar' },
   { to: '/health', label: 'Sức khỏe', icon: 'health' },
+  { to: '/training', label: 'Luyện tập', icon: 'training' },
   { to: '/finance', label: 'Tài chính', icon: 'finance' },
   { to: '/goals', label: 'Mục tiêu', icon: 'goals' },
 ]
@@ -60,6 +62,7 @@ function Shell() {
           <button className="btn-ghost" onClick={() => void logout()}>
             {t('Đăng xuất')}
           </button>
+          <LegalLinks />
         </div>
       </aside>
       <main className="content">

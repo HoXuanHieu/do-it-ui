@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ConfirmDialog } from '../../components/Dialog'
 import { Field } from '../../components/Form'
+import { DateInput } from '../../components/DateInput'
 import { DAY_MS, formatDate, parseDateKey, startOfDay, toDateKey } from '../../lib/dates'
 import { applyServerErrors } from '../../lib/forms'
 import { usePreferences } from '../account/queries'
@@ -14,13 +15,13 @@ import {
   ACTIVITY, BMI_LABEL, CONDITIONS, GOALS, labelOf, num, parseNum, SEXES,
   useAddMeasurement, useDeleteProfile, useHealthProfiles, useMeasurements, useRemoveMeasurement, useUpdateProfile, withCheckIn,
 } from './queries'
-import { WorkoutTab } from './WorkoutTab'
+import { ActivityTab } from './ActivityTab'
 import { bodyStats, FAT_LEVEL_LABEL } from './catalog'
 
 const TABS: { value: string; label: Key }[] = [
   { value: 'overview', label: 'Đánh giá' },
   { value: 'nutrition', label: 'Chế độ ăn' },
-  { value: 'workouts', label: 'Tập luyện' },
+  { value: 'activity', label: 'Vận động & calo' },
   { value: 'progress', label: 'Theo dõi chỉ số' },
 ]
 
@@ -36,7 +37,7 @@ function checkInDue(p: HealthProfileDto) {
   return !!p.checkInEveryDays && days != null && days >= p.checkInEveryDays
 }
 
-/** /health/:id?tab=overview|nutrition|workouts|progress */
+/** /health/:id?tab=overview|nutrition|activity|progress */
 export function HealthProfilePage() {
   const { id } = useParams()
   const navigate = useNavigate()
@@ -89,7 +90,7 @@ export function HealthProfilePage() {
 
       {tab === 'overview' && <OverviewTab p={p} />}
       {tab === 'nutrition' && <NutritionTab p={p} />}
-      {tab === 'workouts' && <WorkoutTab p={p} />}
+      {tab === 'activity' && <ActivityTab p={p} />}
       {tab === 'progress' && <ProgressTab p={p} />}
 
       <Disclaimer />
@@ -370,7 +371,7 @@ function MeasurementForm({ p }: { p: HealthProfileDto }) {
     <section className="card">
       <h2>{t('Ghi chỉ số mới')}</h2>
       <form className="measure-form" onSubmit={submit} noValidate>
-        <Field label={t('Ngày đo')}><input type="date" value={v.date} onChange={set('date')} /></Field>
+        <Field label={t('Ngày đo')}><DateInput value={v.date} onChange={(date) => setV({ ...v, date })} /></Field>
         <Field label={t('Cân nặng (kg)')}><input inputMode="decimal" value={v.weight} onChange={set('weight')} placeholder={num(p.weightKg)} /></Field>
         <Field label={t('Chiều cao (cm)')}><input inputMode="decimal" value={v.height} onChange={set('height')} placeholder={num(p.heightCm)} /></Field>
         <Field label={t('Mỡ cơ thể (%)')}><input inputMode="decimal" value={v.fat} onChange={set('fat')} /></Field>
