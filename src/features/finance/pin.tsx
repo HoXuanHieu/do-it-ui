@@ -12,12 +12,13 @@ import { useAuth } from '../auth/AuthContext'
 /*
  * Finance PIN lock (in memory only: a reload or a new browser tab asks again).
  * - Leaving every finance view for more than IDLE_MS locks it.
- * - Hiding the page (other browser tab) or the window losing focus (other app/browser) locks it at once.
+ * - Hiding the page (other browser tab) or the window losing focus (other app/browser) for more than IDLE_MS locks it on return.
  */
 const IDLE_MS = 5 * 60_000
 let unlockedFor: string | null = null // user id, so another account on this tab never inherits the unlock
 let mounted = 0
 let leftAt = 0
+let awayAt = 0
 const listeners = new Set<() => void>()
 const emit = () => listeners.forEach((f) => f())
 const subscribe = (f: () => void) => (listeners.add(f), () => listeners.delete(f))
@@ -27,8 +28,16 @@ function lockFinance() {
   unlockedFor = null
   emit()
 }
-document.addEventListener('visibilitychange', () => document.hidden && lockFinance())
-window.addEventListener('blur', lockFinance)
+const goAway = () => {
+  awayAt ||= Date.now()
+}
+const comeBack = () => {
+  if (awayAt && Date.now() - awayAt > IDLE_MS) lockFinance()
+  awayAt = 0
+}
+document.addEventListener('visibilitychange', () => (document.hidden ? goAway() : comeBack()))
+window.addEventListener('blur', goAway)
+window.addEventListener('focus', comeBack)
 
 /** True while the current user has unlocked finance. Each caller counts as a "finance view" for the idle timer. */
 function useFinanceUnlocked() {

@@ -2,14 +2,15 @@ import { locale, t } from '../../i18n'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ConfirmDialog } from '../../components/Dialog'
+import { Select } from '../../components/Select'
 import { addDays, startOfWeek, toDateKey, weekdayName } from '../../lib/dates'
 import { Disclaimer } from '../health/HealthPage'
 import { useHealthProfiles } from '../health/queries'
 import type { PlanDay, TrainingPlanDto, WorkoutDto } from './api'
 import { doseLabel, sumKcal } from './library'
-import { dayLabel, DEFAULT_KG } from './ui'
+import { dayLabel, DEFAULT_KG, planWeek } from './ui'
 import { PlanWizard } from './PlanWizard'
-import { GOALS, LEVELS, PLACES, usePlans, useRemovePlan, useRemoveSession, useSaveSession, useSessions } from './queries'
+import { GOALS, LEVELS, PLACES, usePlans, useRemovePlan, useRemoveSession, useSaveSession, useSessions, useShiftDay } from './queries'
 import { SessionDialog, type SessionState } from './SessionDialog'
 
 const draftFrom = (plan: TrainingPlanDto, day: PlanDay, date: string): SessionState => ({
@@ -19,7 +20,8 @@ const draftFrom = (plan: TrainingPlanDto, day: PlanDay, date: string): SessionSt
   },
 })
 
-const goalOf = (p: TrainingPlanDto) => GOALS.find((g) => g.value === p.goal)!
+const goalIcon = (p: TrainingPlanDto) => GOALS.find((g) => p.goals.includes(g.value))?.icon ?? '🏋️'
+const goalLabel = (p: TrainingPlanDto) => GOALS.filter((g) => p.goals.includes(g.value)).map((g) => t(g.label)).join(', ')
 
 /** /training: the user's training plans as cards; a card opens the plan. */
 export function TrainingPage() {
@@ -55,23 +57,24 @@ export function TrainingPage() {
       <div className="health-grid">
         {plans.map((p) => {
           const done = week.filter((w) => w.planId === p.id && w.isDone).length
+          const total = p.days.length - planWeek(p, monday).filter((x) => x.away && !x.away.to).length
           const profile = profiles.find((x) => x.id === p.profileId)
           return (
             <Link key={p.id} className="card health-card plan-card" to={`/training/${p.id}`}>
               <div className="row-between">
                 <h3>{p.name}</h3>
-                <span aria-hidden className="plan-card-icon">{goalOf(p).icon}</span>
+                <span aria-hidden className="plan-card-icon">{goalIcon(p)}</span>
               </div>
               <p className="muted">
-                {t(goalOf(p).label)} · {t(LEVELS.find((l) => l.value === p.level)!.label)} · {t(PLACES.find((x) => x.value === p.place)!.label)}
+                {goalLabel(p)} · {t(LEVELS.find((l) => l.value === p.level)!.label)} · {t(PLACES.find((x) => x.value === p.place)!.label)}
               </p>
               <p>{t('{n} buổi/tuần', { n: p.days.length })} · {p.minutesPerSession} {t('phút')}</p>
               <div className="pill-row" aria-label={t('Ngày tập')}>
                 {p.days.map((d) => <span key={d.weekday} className="pill-btn active">{dayLabel(d.weekday, 'short')}</span>)}
               </div>
-              <div className="kcal-bar"><span style={{ width: `${Math.min(100, (done / p.days.length) * 100)}%` }} /></div>
+              <div className="kcal-bar"><span style={{ width: `${total ? Math.min(100, (done / total) * 100) : 100}%` }} /></div>
               <small className="muted">
-                {t('Tuần này: {done}/{total} buổi', { done, total: p.days.length })}
+                {t('Tuần này: {done}/{total} buổi', { done, total })}
                 {profile ? ` · 🩺 ${profile.name}` : ''}
               </small>
             </Link>
@@ -107,9 +110,9 @@ export function TrainingPlanPage() {
       {back}
       <header className="page-header row-between wrap">
         <div>
-          <h1>{goalOf(plan).icon} {plan.name}</h1>
+          <h1>{goalIcon(plan)} {plan.name}</h1>
           <p className="muted">
-            {t(goalOf(plan).label)} · {t(LEVELS.find((l) => l.value === plan.level)!.label)} · {t(PLACES.find((p) => p.value === plan.place)!.label)} ·{' '}
+            {goalLabel(plan)} · {t(LEVELS.find((l) => l.value === plan.level)!.label)} · {t(PLACES.find((p) => p.value === plan.place)!.label)} ·{' '}
             {t('{n} buổi/tuần', { n: plan.days.length })} · {plan.minutesPerSession} {t('phút')}
           </p>
           {profile ? (
@@ -143,6 +146,9 @@ function WeekView({ plan, plans, kg }: { plan: TrainingPlanDto; plans: TrainingP
   const { data: sessions = [], isPending } = useSessions(toDateKey(monday), toDateKey(addDays(monday, 6)))
   const save = useSaveSession()
   const remove = useRemoveSession()
+  const shift = useShiftDay()
+  const week = planWeek(plan, monday)
+  const move = (date: string, to: string | null) => shift.mutate({ id: plan.id, date, to })
   const [dialog, setDialog] = useState<SessionState | null>(null)
   const [deleting, setDeleting] = useState<WorkoutDto | null>(null)
   const [todayKey] = useState(() => toDateKey(new Date()))
@@ -176,15 +182,17 @@ function WeekView({ plan, plans, kg }: { plan: TrainingPlanDto; plans: TrainingP
       </section>
 
       {isPending && <p className="muted">{t('Đang tải…')}</p>}
-      {save.isError && <p className="form-error">{t('Không lưu được, vui lòng thử lại.')}</p>}
+      {(save.isError || shift.isError) && <p className="form-error">{t('Không lưu được, vui lòng thử lại.')}</p>}
 
       <div className="workout-week">
         {Array.from({ length: 7 }, (_, i) => {
           const d = addDays(monday, i)
           const key = toDateKey(d)
           const daySessions = sessions.filter((s) => s.date === key)
-          const planDay = plan?.days.find((x) => x.weekday === i)
-          const suggest = planDay && !daySessions.some((s) => s.planId === plan!.id)
+          const { held, away } = week[i]
+          const planDay = held?.day
+          const suggest = planDay && !daySessions.some((s) => s.planId === plan.id)
+          const undo = (from: string) => <button className="btn-link small" disabled={shift.isPending} onClick={() => move(from, from)}>{t('Hoàn tác')}</button>
           return (
             <section key={key} className={key === todayKey ? 'workout-day today' : 'workout-day'}>
               <header className="row-between">
@@ -204,18 +212,37 @@ function WeekView({ plan, plans, kg }: { plan: TrainingPlanDto; plans: TrainingP
                 </div>
               ))}
 
+              {away && (
+                <small className="muted">
+                  {away.to
+                    ? t('{title} dời sang {day}', { title: away.day.title, day: weekdayName(addDays(monday, week.findIndex((x) => x.key === away.to)), 'long') })
+                    : t('Đã hủy buổi {title}', { title: away.day.title })}{' '}
+                  {undo(away.from)}
+                </small>
+              )}
+
               {suggest && (
                 <div className="workout-item suggestion">
-                  <span className="muted small">{key < todayKey ? t('Chưa ghi lại') : t('Theo kế hoạch')}</span>
+                  <span className="muted small">
+                    {held.from !== key ? <>{t('Dời từ {day}', { day: dayLabel(planDay.weekday) })} {undo(held.from)}</>
+                      : key < todayKey ? t('Chưa ghi lại') : t('Theo kế hoạch')}
+                  </span>
                   <strong>{planDay.title}</strong>
                   <small className="muted">{t('{n} bài', { n: planDay.items.length })} · ~{sumKcal(planDay.items, kg)} kcal</small>
                   <ul className="plain small">
                     {planDay.items.map((x, j) => <li key={j}>{x.name} <span className="muted">{doseLabel(x, t('giây'), t('phút'))}</span></li>)}
                   </ul>
                   <button className="btn-primary btn-sm" onClick={() => setDialog(draftFrom(plan!, planDay, key))}>{key < todayKey ? t('Ghi lại buổi tập') : t('▶ Bắt đầu tập')}</button>
+                  <div className="row">
+                    <Select aria-label={t('Dời sang ngày khác')} value="" disabled={shift.isPending} onChange={(e) => move(held.from, e.target.value)}>
+                      <option value="" disabled>{t('Dời sang…')}</option>
+                      {week.map((x, j) => !x.held && <option key={x.key} value={x.key}>{weekdayName(addDays(monday, j), 'long')}</option>)}
+                    </Select>
+                    <button className="btn-link danger small" disabled={shift.isPending} onClick={() => move(held.from, null)}>{t('Hủy buổi')}</button>
+                  </div>
                 </div>
               )}
-              {!daySessions.length && !suggest && <small className="muted">{key < todayKey ? '—' : t('Nghỉ ngơi')}</small>}
+              {!daySessions.length && !suggest && !away && <small className="muted">{key < todayKey ? '—' : t('Nghỉ ngơi')}</small>}
             </section>
           )
         })}
