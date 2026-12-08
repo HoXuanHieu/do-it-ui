@@ -1,21 +1,26 @@
-import { locale, t, tx } from '../../i18n'
+import { locale, t, tx, type Key } from '../../i18n'
 import { useState } from 'react'
 import { Modal } from '../../components/Dialog'
 import { Field } from '../../components/Form'
 import { Select } from '../../components/Select'
 import { applyServerErrors } from '../../lib/forms'
-import type { HealthCondition, HealthGoal, HealthProfileDto } from '../health/api'
+import type { BodySex, HealthCondition, HealthGoal, HealthProfileDto } from '../health/api'
 import { CONDITIONS, parseNum, useHealthProfiles } from '../health/queries'
-import type { PlanDay, TrainingGoal, TrainingPlanDto } from './api'
-import { byKey, generatePlan, suitable, type PlanAnswers } from './library'
+import type { BodyShape, MuscleFocus, PlanDay, TrainingGoal, TrainingPlanDto } from './api'
+import { byKey, generatePlan, maleShapeArt, SHAPES_BY_SEX, suitable, type PlanAnswers } from './library'
+import { FEMALE_SHAPE_IMG, MALE_SHAPE_IMG } from './shapeImages'
 import { ItemList } from './parts'
 import { dayLabel, DEFAULT_KG } from './ui'
-import { GOALS, LEVELS, MINUTES, PLACES, useSavePlan } from './queries'
+import { GOALS, LEVELS, MINUTES, MUSCLES, PLACES, SHAPES, useSavePlan } from './queries'
 
 const FROM_HEALTH_GOAL: Record<HealthGoal, TrainingGoal> = { LoseWeight: 'LoseFat', GainWeight: 'BuildMuscle', Fitness: 'Endurance', Maintain: 'General' }
+const DEFAULT_SHAPE: Record<BodySex, BodyShape> = { Female: 'Hourglass', Male: 'Rectangle' }
+/** Keeps the shape when it exists for that sex, else that sex's default. */
+const fitShape = (sex: BodySex, shape: BodyShape) => (SHAPES_BY_SEX[sex].includes(shape) ? shape : DEFAULT_SHAPE[sex])
 const DEFAULT_DAYS = { Beginner: [0, 2, 4], Intermediate: [0, 1, 3, 5], Advanced: [0, 1, 2, 4, 5] }
 
 interface Form extends PlanAnswers {
+  sex: BodySex
   name: string
   profileId: string
   weight: string
@@ -40,11 +45,11 @@ function WizardBody({ plan, onClose, onSaved }: { plan?: TrainingPlanDto; onClos
   const { data: profiles = [] } = useHealthProfiles()
   const save = useSavePlan()
   const [f, setF] = useState<Form>(() => plan ? {
-    name: plan.name, profileId: plan.profileId ?? '', goal: plan.goal, level: plan.level, place: plan.place, minutes: plan.minutesPerSession,
+    name: plan.name, profileId: plan.profileId ?? '', goals: plan.goals, sex: plan.sex ?? 'Female', shape: plan.shape ?? DEFAULT_SHAPE[plan.sex ?? 'Female'], muscleFocus: plan.muscleFocus ?? [], level: plan.level, place: plan.place, minutes: plan.minutesPerSession,
     weekdays: plan.days.map((d) => d.weekday), conditions: plan.conditions, weight: plan.weightKg == null ? '' : String(plan.weightKg), ageText: '', age: null,
     hasDumbbells: plan.days.some((d) => d.items.some((i) => byKey(i.key)?.equipment === 'dumbbell')),
   } : {
-    name: '', profileId: '', goal: 'General', level: 'Beginner', place: 'Home', hasDumbbells: false, minutes: 30,
+    name: '', profileId: '', goals: ['General'], sex: 'Female', shape: DEFAULT_SHAPE.Female, muscleFocus: [], level: 'Beginner', place: 'Home', hasDumbbells: false, minutes: 30,
     weekdays: DEFAULT_DAYS.Beginner, conditions: [], weight: '', ageText: '', age: null,
   })
   const [days, setDays] = useState<PlanDay[] | null>(plan?.days ?? null)
@@ -61,10 +66,18 @@ function WizardBody({ plan, onClose, onSaved }: { plan?: TrainingPlanDto; onClos
 
   const linkProfile = (id: string) => {
     const p = profiles.find((x) => x.id === id)
-    setF({ ...f, profileId: id, ...(p && !plan ? { goal: FROM_HEALTH_GOAL[p.goal], name: f.name || t('Kế hoạch của {name}', { name: p.name }) } : {}) })
+    setF({ ...f, profileId: id, ...(p ? { sex: p.sex, shape: fitShape(p.sex, f.shape) } : {}), ...(p && !plan ? { goals: [FROM_HEALTH_GOAL[p.goal]], name: f.name || t('Kế hoạch của {name}', { name: p.name }) } : {}) })
   }
 
+  const sex = profile?.sex ?? f.sex
+  const shapeImg = sex === 'Female' ? FEMALE_SHAPE_IMG : MALE_SHAPE_IMG
+  const setSex = (x: BodySex) => setF({ ...f, sex: x, shape: fitShape(x, f.shape) })
   const toggleDay = (d: number) => setF({ ...f, weekdays: f.weekdays.includes(d) ? f.weekdays.filter((x) => x !== d) : [...f.weekdays, d] })
+  // at least one goal stays selected
+  const toggleGoal = (g: TrainingGoal) =>
+    setF({ ...f, goals: f.goals.includes(g) ? (f.goals.length > 1 ? f.goals.filter((x) => x !== g) : f.goals) : [...f.goals, g] })
+  const focus = f.muscleFocus ?? []
+  const toggleMuscle = (m: MuscleFocus) => setF({ ...f, muscleFocus: focus.includes(m) ? focus.filter((x) => x !== m) : [...focus, m] })
   const toggleCondition = (c: HealthCondition) =>
     setF({ ...f, conditions: f.conditions.includes(c) ? f.conditions.filter((x) => x !== c) : [...f.conditions, c] })
 
@@ -86,7 +99,7 @@ function WizardBody({ plan, onClose, onSaved }: { plan?: TrainingPlanDto; onClos
       const saved = await save.mutateAsync({
         id: plan?.id,
         body: {
-          name: f.name.trim(), profileId: f.profileId || null, goal: f.goal, level: f.level, place: f.place, minutesPerSession: f.minutes,
+          name: f.name.trim(), profileId: f.profileId || null, goals: f.goals, sex, shape: f.shape, muscleFocus: focus, level: f.level, place: f.place, minutesPerSession: f.minutes,
           conditions: profile ? [] : f.conditions, weightKg: profile ? null : parseNum(f.weight), days, notes: plan?.notes ?? null,
         },
       })
@@ -128,23 +141,62 @@ function WizardBody({ plan, onClose, onSaved }: { plan?: TrainingPlanDto; onClos
     )
   }
 
+  // numbered as shown: the sex question only appears without a linked profile
+  const questions: Key[] = ['Liên kết hồ sơ sức khỏe', ...(profile ? [] : ['Giới tính của bạn?'] as Key[]), 'Dáng người hiện tại của bạn?',
+    'Mục tiêu tập luyện của bạn là gì? (chọn một hoặc nhiều)', 'Trình độ hiện tại?', 'Bạn tập ở đâu?', 'Bạn muốn ưu tiên nhóm cơ nào? (chọn một hoặc nhiều)', 'Bạn tập được những ngày nào?', 'Mỗi buổi tập bao lâu?', 'Thông tin cơ thể']
+  const num = (k: Key) => `${questions.indexOf(k) + 1}. ${t(k)}`
   return (
     <div className="stack wizard">
       <p className="muted">{t('Trả lời vài câu hỏi để DO-IT gợi ý lịch tập phù hợp với bạn.')}</p>
 
-      <Field label={t('1. Liên kết hồ sơ sức khỏe')} hint={t('Buổi tập hoàn thành sẽ được tính vào calo tiêu hao của hồ sơ này.')}>
+      <Field label={num('Liên kết hồ sơ sức khỏe')} hint={t('Buổi tập hoàn thành sẽ được tính vào calo tiêu hao của hồ sơ này.')}>
         <Select value={f.profileId} onChange={(e) => linkProfile(e.target.value)}>
           <option value="">{t('Không liên kết')}</option>
           {profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </Select>
       </Field>
 
+      {!profile && (
+        <fieldset>
+          <legend>{num('Giới tính của bạn?')}</legend>
+          <div className="pill-row">
+            {(['Female', 'Male'] as const).map((x) => (
+              <button key={x} type="button" className={f.sex === x ? 'pill-btn active' : 'pill-btn'} aria-pressed={f.sex === x} onClick={() => setSex(x)}>
+                {x === 'Female' ? t('Nữ') : t('Nam')}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      )}
+
       <fieldset>
-        <legend>{t('2. Mục tiêu tập luyện của bạn là gì?')}</legend>
+        <legend>{num('Dáng người hiện tại của bạn?')}</legend>
+        <div className="choice-grid shape-grid">
+          {SHAPES_BY_SEX[sex].map((sh, i) => (
+            <button key={sh} type="button" className={f.shape === sh ? 'choice shape-card active' : 'choice shape-card'} aria-pressed={f.shape === sh}
+              onClick={() => setF({ ...f, shape: sh })}>
+              {shapeImg[sh] ? (
+                <span className="shape-art shape-photo" aria-hidden>
+                  <img src={shapeImg[sh]!.body} alt="" className="shape-body" />
+                  <img src={shapeImg[sh]!.icon} alt="" className="shape-icon" />
+                </span>
+              ) : (
+                <svg viewBox="0 0 100 240" className="shape-art" aria-hidden>
+                  {maleShapeArt(sh, i).map((p, j) => <path key={j} d={p.d} fill={p.fill} stroke={p.stroke} strokeWidth={p.sw} strokeLinecap="round" />)}
+                </svg>
+              )}
+              <strong>{t(SHAPES[sh].label)}</strong><small className="muted">{t(SHAPES[sh].hint)}</small>
+            </button>
+          ))}
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>{num('Mục tiêu tập luyện của bạn là gì? (chọn một hoặc nhiều)')}</legend>
         <div className="choice-grid">
           {GOALS.map((g) => (
-            <button key={g.value} type="button" className={f.goal === g.value ? 'choice active' : 'choice'} aria-pressed={f.goal === g.value}
-              onClick={() => setF({ ...f, goal: g.value })}>
+            <button key={g.value} type="button" className={f.goals.includes(g.value) ? 'choice active' : 'choice'} aria-pressed={f.goals.includes(g.value)}
+              onClick={() => toggleGoal(g.value)}>
               <span aria-hidden>{g.icon}</span> {t(g.label)}
             </button>
           ))}
@@ -152,7 +204,7 @@ function WizardBody({ plan, onClose, onSaved }: { plan?: TrainingPlanDto; onClos
       </fieldset>
 
       <fieldset>
-        <legend>{t('3. Trình độ hiện tại?')}</legend>
+        <legend>{num('Trình độ hiện tại?')}</legend>
         <div className="choice-grid">
           {LEVELS.map((l) => (
             <button key={l.value} type="button" className={f.level === l.value ? 'choice active' : 'choice'} aria-pressed={f.level === l.value}
@@ -164,7 +216,7 @@ function WizardBody({ plan, onClose, onSaved }: { plan?: TrainingPlanDto; onClos
       </fieldset>
 
       <fieldset>
-        <legend>{t('4. Bạn tập ở đâu?')}</legend>
+        <legend>{num('Bạn tập ở đâu?')}</legend>
         <div className="choice-grid">
           {PLACES.map((p) => (
             <button key={p.value} type="button" className={f.place === p.value ? 'choice active' : 'choice'} aria-pressed={f.place === p.value}
@@ -181,7 +233,22 @@ function WizardBody({ plan, onClose, onSaved }: { plan?: TrainingPlanDto; onClos
       </fieldset>
 
       <fieldset>
-        <legend>{t('5. Bạn tập được những ngày nào?')}</legend>
+        <legend>{num('Bạn muốn ưu tiên nhóm cơ nào? (chọn một hoặc nhiều)')}</legend>
+        <div className="pill-row">
+          <button type="button" className={!focus.length ? 'pill-btn active' : 'pill-btn'} aria-pressed={!focus.length} onClick={() => setF({ ...f, muscleFocus: [] })}>
+            {t('Tất cả như nhau')}
+          </button>
+          {MUSCLES.map((m) => (
+            <button key={m.value} type="button" className={focus.includes(m.value) ? 'pill-btn active' : 'pill-btn'} aria-pressed={focus.includes(m.value)}
+              onClick={() => toggleMuscle(m.value)}>
+              {t(m.label)}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>{num('Bạn tập được những ngày nào?')}</legend>
         <div className="pill-row">
           {Array.from({ length: 7 }, (_, d) => (
             <button key={d} type="button" className={f.weekdays.includes(d) ? 'pill-btn active' : 'pill-btn'} aria-pressed={f.weekdays.includes(d)} onClick={() => toggleDay(d)}>
@@ -193,7 +260,7 @@ function WizardBody({ plan, onClose, onSaved }: { plan?: TrainingPlanDto; onClos
       </fieldset>
 
       <fieldset>
-        <legend>{t('6. Mỗi buổi tập bao lâu?')}</legend>
+        <legend>{num('Mỗi buổi tập bao lâu?')}</legend>
         <div className="pill-row">
           {MINUTES.map((m) => (
             <button key={m} type="button" className={f.minutes === m ? 'pill-btn active' : 'pill-btn'} aria-pressed={f.minutes === m} onClick={() => setF({ ...f, minutes: m })}>
@@ -209,7 +276,7 @@ function WizardBody({ plan, onClose, onSaved }: { plan?: TrainingPlanDto; onClos
         </p>
       ) : (
         <fieldset>
-          <legend>{t('7. Thông tin cơ thể')}</legend>
+          <legend>{num('Thông tin cơ thể')}</legend>
           <div className="row wrap">
             <Field label={t('Cân nặng (kg)')} hint={t('Để ước tính calo')}><input inputMode="decimal" value={f.weight} onChange={(e) => setF({ ...f, weight: e.target.value })} /></Field>
             <Field label={t('Tuổi')} hint={t('Không bắt buộc')}><input inputMode="numeric" value={f.ageText} onChange={(e) => setF({ ...f, ageText: e.target.value })} /></Field>
