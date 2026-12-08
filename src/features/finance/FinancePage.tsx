@@ -4,11 +4,20 @@ import { useSearchParams } from 'react-router-dom'
 import { BudgetTab } from './BudgetTab'
 import { CategoriesTab } from './CategoriesTab'
 import { JarsTab } from './JarsTab'
+import { FinanceGate } from './pin'
 import { monthKeyOf, parseMonthKey, useJars, useSetJarMode } from './queries'
 import { TransactionsTab } from './TransactionsTab'
 
 /** Financial Management module (SRS §4.5). URL: /finance?tab=transactions|budget|jars|categories&month=yyyy-MM */
 export function FinancePage() {
+  return (
+    <FinanceGate>
+      <FinanceContent />
+    </FinanceGate>
+  )
+}
+
+function FinanceContent() {
   const [params, setParams] = useSearchParams()
   const [currentMonth] = useState(() => monthKeyOf(new Date()))
   const month = parseMonthKey(params.get('month')) ? params.get('month')! : currentMonth
