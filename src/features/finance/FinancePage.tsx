@@ -3,12 +3,13 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { BudgetTab } from './BudgetTab'
 import { CategoriesTab } from './CategoriesTab'
+import { DashboardTab } from './DashboardTab'
 import { JarsTab } from './JarsTab'
 import { FinanceGate } from './pin'
 import { monthKeyOf, parseMonthKey, useJars, useSetJarMode } from './queries'
 import { TransactionsTab } from './TransactionsTab'
 
-/** Financial Management module (SRS §4.5). URL: /finance?tab=transactions|budget|jars|categories&month=yyyy-MM */
+/** Financial Management module (SRS §4.5). URL: /finance?tab=dashboard|transactions|budget|jars|categories&month=yyyy-MM */
 export function FinancePage() {
   return (
     <FinanceGate>
@@ -26,6 +27,7 @@ function FinanceContent() {
   const jarMode = useJars(month).data?.enabled ?? false
   const setJarMode = useSetJarMode()
   const tabs = [
+    { value: 'dashboard', label: t('Tổng quan') },
     { value: 'transactions', label: t('Giao dịch') },
     jarMode ? { value: 'jars', label: t('6 hũ') } : { value: 'budget', label: t('Ngân sách') },
     { value: 'categories', label: t('Danh mục|tab') },
@@ -64,6 +66,7 @@ function FinanceContent() {
           </button>
         ))}
       </nav>
+      {tab === 'dashboard' && <DashboardTab month={month} onMonthChange={(m) => update({ month: m })} />}
       {tab === 'transactions' && <TransactionsTab month={month} jarMode={jarMode} onMonthChange={(m) => update({ month: m })} />}
       {tab === 'budget' && <BudgetTab month={month} onMonthChange={(m) => update({ month: m })} />}
       {tab === 'jars' && <JarsTab month={month} onMonthChange={(m) => update({ month: m })} />}
