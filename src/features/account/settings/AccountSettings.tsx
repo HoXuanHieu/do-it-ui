@@ -10,6 +10,7 @@ import { changePasswordSchema, type ChangePasswordForm } from '../../auth/schema
 import { PreferencesCard } from './PreferencesCard'
 import { FinancePinCard } from '../../finance/pin'
 import { Select } from '../../../components/Select'
+import { subscribeWebPush } from '../../../lib/push'
 
 /** Settings › Tài khoản: region, notifications, password (FR-SH-004 + FR-AUTH-005). */
 export function AccountSettings() {
@@ -36,6 +37,7 @@ export function AccountSettings() {
               <label className="check">
                 <input type="checkbox" {...register('emailNotifications')} /> {t('Thông báo qua email')}
               </label>
+              <DeviceNotificationsRow />
               <small className="muted">{t('Thông báo bảo mật (đổi mật khẩu…) luôn được gửi.')}</small>
             </fieldset>
           </>
@@ -43,6 +45,32 @@ export function AccountSettings() {
       </PreferencesCard>
       <ChangePasswordCard />
       <FinancePinCard />
+    </div>
+  )
+}
+
+/** Browser permission for desktop notifications (per device, not a saved preference). */
+function DeviceNotificationsRow() {
+  const supported = typeof Notification !== 'undefined'
+  const [permission, setPermission] = useState(supported ? Notification.permission : 'denied')
+  if (!supported) return null
+  return (
+    <div className="check">
+      {t('Thông báo trên thiết bị')}:{' '}
+      {permission === 'granted' ? (
+        <span className="muted">{t('Đã bật')}</span>
+      ) : permission === 'denied' ? (
+        <span className="muted">{t('Đã bị chặn, hãy cho phép trong cài đặt trình duyệt')}</span>
+      ) : (
+        <button type="button" className="btn-ghost" onClick={() =>
+            void Notification.requestPermission().then((p) => {
+              setPermission(p)
+              void subscribeWebPush()
+            })
+          }>
+          {t('Bật')}
+        </button>
+      )}
     </div>
   )
 }

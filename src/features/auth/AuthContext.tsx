@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { onAuthChange, refreshSession, setSession, type UserDto } from '../../lib/api'
 import { authApi } from './api'
 import { useRealtime } from '../../lib/realtime'
+import { unsubscribeWebPush } from '../../lib/push'
 
 type Status = 'loading' | 'authenticated' | 'anonymous'
 
@@ -52,6 +53,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     try {
+      await unsubscribeWebPush()
       await authApi.logout()
     } finally {
       setSession(null)
