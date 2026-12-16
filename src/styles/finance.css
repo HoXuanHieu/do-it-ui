@@ -45,6 +45,8 @@
 .filters .input { min-width: 0; }
 .filters .grow { flex: 1 1 220px; }
 .amount-filter { width: 8.5rem; }
+/* tablet / iPad landscape: search on its own line, the 4 filters on the next, instead of one orphan field */
+@media (max-width: 1100px) { .filters .grow { flex-basis: 100%; } }
 
 /* Transactions list */
 .tx-group + .tx-group { border-top: 1px solid var(--border); }
