@@ -1,4 +1,5 @@
 import { t, type Key } from '../i18n'
+import { useEffect } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { NavIcon, type NavIconName } from '../components/NavIcon'
 import { useAvatarUrl, useLanguageSync, useProfile, useThemeSync } from '../features/account/queries'
@@ -34,6 +35,11 @@ function Shell() {
   useLanguageSync()
 
   const name = user?.fullName ?? user?.email ?? ''
+  const { pathname } = useLocation()
+  // phone / tablet: the nav is a horizontal strip, keep the current module in view
+  useEffect(() => {
+    document.querySelector('.sidebar nav a.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [pathname])
 
   return (
     <div className="shell">

@@ -57,7 +57,8 @@
 /* ---------- Calendar ---------- */
 .calendar-page { display: grid; gap: 0.75rem; }
 .cal-toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem; }
-.cal-title { font-size: 1.25rem; }
+.cal-title { font-size: 1.25rem; transition: opacity 0.15s; }
+.cal-title[aria-busy="true"] { opacity: 0.5; }
 .cal-filters input[type="search"] { flex: 1 1 220px; }
 .cal-card { padding: 0; overflow: hidden; }
 
