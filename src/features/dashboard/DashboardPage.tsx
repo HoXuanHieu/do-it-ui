@@ -13,7 +13,7 @@ import { FinanceBlur } from '../finance/pin'
 import { addDays, formatTime, startOfDay, toDateKey } from '../../lib/dates'
 import { formatMoney } from '../../lib/money'
 import { activeByUrgency, daysLeft, nextStep, progressOf, useGoals } from '../goals/queries'
-import { ProgressRing } from '../goals/widgets'
+import { CheckInButton, ProgressRing } from '../goals/widgets'
 
 export function DashboardPage() {
   const { user } = useAuth()
@@ -181,6 +181,7 @@ function GoalsToday() {
                   </small>
                 </span>
               </Link>
+              <CheckInButton goal={g} />
             </li>
           )
         })}

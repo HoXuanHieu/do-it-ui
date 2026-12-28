@@ -5,16 +5,27 @@ import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
 import { Modal } from '../../components/Dialog'
 import { Field } from '../../components/Form'
+import { Select } from '../../components/Select'
 import { DateInput } from '../../components/DateInput'
 import { TimeInput } from '../../components/TimeInput'
 import { addDays, parseDateKey, startOfWeek, toDateKey } from '../../lib/dates'
 import { applyServerErrors } from '../../lib/forms'
 import type { GoalDto, GoalPeriod } from './api'
-import { PERIODS, useCreateGoal, useUpdateGoal } from './queries'
+import { PERIODS, TYPES, useCreateGoal, useUpdateGoal } from './queries'
+
+/** "12,5" or "12.5" → 12.5; NaN when not a number. */
+const num = (s: string) => (s.trim() === '' ? NaN : Number(s.replace(',', '.')))
 
 const schema = z
   .object({
+    type: z.enum(['Milestone', 'Target', 'Habit']),
     title: z.string().trim().min(1, 'Vui lòng nhập tiêu đề').max(200, 'Tối đa 200 ký tự'),
+    why: z.string().max(1000, 'Tối đa 1000 ký tự'),
+    unit: z.string().max(30, 'Tối đa 30 ký tự'),
+    startValue: z.string(),
+    targetValue: z.string(),
+    isCumulative: z.boolean(),
+    timesPerWeek: z.string(),
     period: z.enum(['Day', 'Week', 'Month', 'Year']),
     startDate: z.string().min(1, 'Chọn ngày bắt đầu'),
     dueDate: z.string().min(1, 'Chọn hạn hoàn thành'),
@@ -38,6 +49,13 @@ const schema = z
     if (v.dueDate < v.startDate)
       ctx.addIssue({ code: 'custom', path: ['dueDate'], message: 'Hạn hoàn thành phải từ ngày bắt đầu trở đi' })
     if (v.remind && !v.reminderTime) ctx.addIssue({ code: 'custom', path: ['reminderTime'], message: 'Chọn giờ nhắc' })
+    if (v.type === 'Target') {
+      if (!v.unit.trim()) ctx.addIssue({ code: 'custom', path: ['unit'], message: 'Nhập đơn vị' })
+      if (!Number.isFinite(num(v.startValue))) ctx.addIssue({ code: 'custom', path: ['startValue'], message: 'Nhập một con số' })
+      if (!Number.isFinite(num(v.targetValue))) ctx.addIssue({ code: 'custom', path: ['targetValue'], message: 'Nhập một con số' })
+      else if (num(v.targetValue) === num(v.startValue))
+        ctx.addIssue({ code: 'custom', path: ['targetValue'], message: 'Đích phải khác điểm bắt đầu' })
+    }
   })
 
 type FormValues = z.infer<typeof schema>
@@ -53,7 +71,14 @@ function dueFor(period: GoalPeriod, from = new Date()) {
 function defaults(goal: GoalDto | null): FormValues {
   if (!goal)
     return {
+      type: 'Milestone',
       title: '',
+      why: '',
+      unit: '',
+      startValue: '0',
+      targetValue: '',
+      isCumulative: true,
+      timesPerWeek: '3',
       period: 'Month',
       startDate: toDateKey(new Date()),
       dueDate: dueFor('Month'),
@@ -64,7 +89,14 @@ function defaults(goal: GoalDto | null): FormValues {
       steps: [],
     }
   return {
+    type: goal.type,
     title: goal.title,
+    why: goal.why ?? '',
+    unit: goal.unit ?? '',
+    startValue: goal.startValue?.toString() ?? '0',
+    targetValue: goal.targetValue?.toString() ?? '',
+    isCumulative: goal.isCumulative,
+    timesPerWeek: (goal.timesPerWeek ?? 3).toString(),
     period: goal.period,
     startDate: goal.startDate,
     dueDate: goal.dueDate,
@@ -98,6 +130,7 @@ function GoalForm({ goal, onClose }: { goal: GoalDto | null; onClose: () => void
   const steps = useFieldArray({ control, name: 'steps' })
   const remind = useWatch({ control, name: 'remind' })
   const startDate = useWatch({ control, name: 'startDate' })
+  const type = useWatch({ control, name: 'type' })
   const errors = formState.errors
 
   const addStep = () => {
@@ -109,8 +142,16 @@ function GoalForm({ goal, onClose }: { goal: GoalDto | null; onClose: () => void
 
   const onSubmit = handleSubmit(async (v) => {
     setFormError('')
+    const target = v.type === 'Target'
     const body = {
+      type: v.type,
       title: v.title.trim(),
+      why: v.why.trim() || null,
+      unit: target ? v.unit.trim() : null,
+      startValue: target ? num(v.startValue) : null,
+      targetValue: target ? num(v.targetValue) : null,
+      isCumulative: v.isCumulative,
+      timesPerWeek: v.type === 'Habit' ? Number(v.timesPerWeek) : null,
       period: v.period,
       startDate: v.startDate,
       dueDate: v.dueDate,
@@ -130,11 +171,75 @@ function GoalForm({ goal, onClose }: { goal: GoalDto | null; onClose: () => void
 
   return (
     <form onSubmit={onSubmit} noValidate className="form-grid goal-form">
+      <fieldset className="fieldset span-all">
+        <legend>{t('Theo dõi bằng cách nào?')}</legend>
+        <div className="type-picker" role="radiogroup">
+          {TYPES.map((x) => (
+            <label key={x.value} className="type-option">
+              <input type="radio" value={x.value} {...register('type')} />
+              <span>
+                <strong>
+                  <span aria-hidden>{x.icon}</span> {t(x.label)}
+                </strong>
+                <small>{t(x.hint)}</small>
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
       <div className="span-all">
         <Field label={t('Bạn muốn đạt được điều gì?')} error={errors.title?.message}>
           <input autoFocus maxLength={200} placeholder={t('VD: Chạy bộ 10km, Đọc 12 cuốn sách…')} {...register('title')} />
         </Field>
       </div>
+
+      {type === 'Target' && (
+        <fieldset className="fieldset span-all">
+          <legend>{t('Con số cần đạt')}</legend>
+          <div className="target-fields">
+            <Field label={t('Bắt đầu từ')} error={errors.startValue?.message}>
+              <input inputMode="decimal" {...register('startValue')} />
+            </Field>
+            <Field label={t('Đích')} error={errors.targetValue?.message}>
+              <input inputMode="decimal" placeholder="100" {...register('targetValue')} />
+            </Field>
+            <Field label={t('Đơn vị')} error={errors.unit?.message}>
+              <input maxLength={30} placeholder={t('km, kg, cuốn…')} {...register('unit')} />
+            </Field>
+          </div>
+          <Controller
+            control={control}
+            name="isCumulative"
+            render={({ field }) => (
+              <div className="row wrap" role="radiogroup">
+                <label className="check">
+                  <input type="radio" checked={field.value} onChange={() => field.onChange(true)} />
+                  {t('Cộng dồn mỗi lần ghi (VD: km đã chạy)')}
+                </label>
+                <label className="check">
+                  <input type="radio" checked={!field.value} onChange={() => field.onChange(false)} />
+                  {t('Ghi số đo hiện tại (VD: cân nặng)')}
+                </label>
+              </div>
+            )}
+          />
+        </fieldset>
+      )}
+
+      {type === 'Habit' && (
+        <div className="span-all">
+          <Field label={t('Số ngày mỗi tuần')}>
+            <Select {...register('timesPerWeek')}>
+              {[1, 2, 3, 4, 5, 6, 7].map((n) => (
+                <option key={n} value={n}>
+                  {n === 7 ? t('Mỗi ngày') : t('{n} ngày / tuần', { n })}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </div>
+      )}
 
       <fieldset className="fieldset span-all">
         <legend>{t('Thời hạn')}</legend>
@@ -162,6 +267,11 @@ function GoalForm({ goal, onClose }: { goal: GoalDto | null; onClose: () => void
       </Field>
 
       <div className="field span-all">
+        <span>{t('Vì sao điều này quan trọng với bạn?')}</span>
+        <textarea rows={2} maxLength={1000} placeholder={t('Lý do sẽ được nhắc lại mỗi khi bạn mở mục tiêu. VD: Để khỏe mạnh chơi với con.')} {...register('why')} />
+        {errors.why && <small className="field-error">{tx(errors.why.message ?? '')}</small>}
+      </div>
+      <div className="field span-all">
         <span>{t('Chi tiết mục tiêu: cần làm gì, đạt kết quả ra sao?')}</span>
         <textarea rows={3} maxLength={4000} placeholder={t('Mô tả cụ thể, đo lường được. VD: Chạy liền 10km dưới 60 phút.')} {...register('description')} />
         {errors.description && <small className="field-error">{tx(errors.description.message ?? '')}</small>}
@@ -173,7 +283,7 @@ function GoalForm({ goal, onClose }: { goal: GoalDto | null; onClose: () => void
       </div>
 
       <fieldset className="fieldset span-all">
-        <legend>{t('Các chặng nhỏ')}</legend>
+        <legend>{type === 'Milestone' ? t('Các chặng nhỏ') : t('Các chặng nhỏ (không bắt buộc)')}</legend>
         {steps.fields.length === 0 && <p className="muted small">{t('Chia mục tiêu thành từng chặng nhỏ để dễ bắt đầu và theo dõi tiến độ.')}</p>}
         <ol className="step-editor">
           {steps.fields.map((f, i) => (
