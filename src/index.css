@@ -114,6 +114,8 @@ form { display: grid; gap: 0.9rem; margin: 1.5rem 0 1rem; }
 /* Shell */
 .shell { display: grid; grid-template-columns: 240px minmax(0, 1fr); min-height: 100vh; }
 .sidebar {
+  /* sticky: on short screens (iPad landscape) long pages must not scroll the nav / logout away */
+  position: sticky; top: 0; height: 100vh; height: 100dvh; overflow-y: auto;
   display: flex; flex-direction: column; gap: 1.5rem; padding: 1.25rem;
   background: var(--surface); border-right: 1px solid var(--border);
 }
@@ -136,12 +138,17 @@ form { display: grid; gap: 0.9rem; margin: 1.5rem 0 1rem; }
 }
 
 @media (max-width: 768px) {
-  .shell { grid-template-columns: minmax(0, 1fr); }
-  .sidebar { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0.75rem; border-right: 0; border-bottom: 1px solid var(--border); }
-  .sidebar nav { display: flex; overflow-x: auto; width: 100%; order: 3; }
+  /* auto 1fr: a short page must not stretch the top bar */
+  .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .sidebar { position: static; height: auto; overflow: visible; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0.75rem; border-right: 0; border-bottom: 1px solid var(--border); }
+  .sidebar nav { display: flex; overflow-x: auto; width: 100%; order: 3; scrollbar-width: none; }
+  .sidebar nav::-webkit-scrollbar { display: none; }
   .sidebar nav a { white-space: nowrap; }
-  .sidebar-footer { margin: 0 0 0 auto; grid-auto-flow: column; align-items: center; }
+  /* footer items join the top bar: avatar + logout on the brand row, legal links on their own line under the nav */
+  .sidebar-footer { display: contents; }
+  .sidebar-footer .user { margin-left: auto; }
   .sidebar-footer .user-name { display: none; }
+  .sidebar-footer .legal-links { order: 4; width: 100%; margin: -0.25rem 0 0; font-size: 0.75rem; }
   .content { padding: 1rem; }
 }
 
@@ -164,6 +171,8 @@ form { display: grid; gap: 0.9rem; margin: 1.5rem 0 1rem; }
 .btn-link { font: inherit; border: 0; background: none; color: var(--primary); cursor: pointer; padding: 0; }
 .btn-ghost:disabled, .btn-primary:disabled:not(:hover) { cursor: not-allowed; }
 .btn-ghost:hover:not(:disabled) { background: var(--bg); }
+/* a ghost button next to a primary one in a row: same height (border included) */
+.row:has(> .btn-primary) > .btn-ghost { padding-top: calc(0.65rem - 1px); padding-bottom: calc(0.65rem - 1px); }
 
 /* Avatar */
 .avatar {
@@ -220,7 +229,7 @@ form { display: grid; gap: 0.9rem; margin: 1.5rem 0 1rem; }
 /* TimeInput: trigger field + popover (time list | AM/PM); theme tokens only, so light / dark follow automatically */
 .time-input { position: relative; display: inline-flex; flex-shrink: 0; }
 .time-trigger {
-  display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.55rem 0.6rem;
+  display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.55rem 0.5rem; /* compact: date + time share one row in a 2-column form */
   border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--muted);
   font: inherit; cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s;
 }
@@ -255,6 +264,7 @@ form { display: grid; gap: 0.9rem; margin: 1.5rem 0 1rem; }
 .field select { min-width: 0; width: 100%; text-overflow: ellipsis; }
 /* long forms in a modal: keep Cancel / Save visible while scrolling */
 .modal .form-actions { position: sticky; bottom: -1.25rem; background: var(--surface); padding-bottom: 1.25rem; margin-bottom: -1.25rem; z-index: 1; }
+@media (max-width: 768px) { .modal .form-actions { bottom: -1rem; padding-bottom: 1rem; margin-bottom: -1rem; } } /* matches the 1rem mobile panel padding, else the dialog always scrolls */
 
 /* DateInput: reuses the TimeInput trigger / panel, adds a month grid */
 .date-pop { flex-direction: column; gap: 0.5rem; width: 18rem; padding: 0.75rem; }

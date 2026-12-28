@@ -2,6 +2,8 @@ import { useEffect } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { HubConnectionBuilder, LogLevel } from '@microsoft/signalr'
 import { API_BASE, getAccessToken, refreshSession } from './api'
+import type { NotificationDto } from '../features/notifications/api'
+import { openInApp, subscribeWebPush, webPushActive } from './push'
 
 // Server pushes "changed" with a module name after any write (other tabs/devices); we just refetch that module.
 const MODULE_KEYS: Record<string, readonly (readonly string[])[]> = {
@@ -17,6 +19,7 @@ export function useRealtime(enabled: boolean) {
 
   useEffect(() => {
     if (!enabled) return
+    void subscribeWebPush()
     const conn = new HubConnectionBuilder()
       .withUrl(`${API_BASE}/hub`, {
         accessTokenFactory: async () => getAccessToken() ?? (await refreshSession())?.accessToken ?? '',
@@ -28,6 +31,10 @@ export function useRealtime(enabled: boolean) {
     conn.on('changed', (module: string) => {
       MODULE_KEYS[module]?.forEach((queryKey) => void qc.invalidateQueries({ queryKey }))
     })
+    conn.on('notification', (n: NotificationDto) => {
+      void qc.invalidateQueries({ queryKey: ['notifications'] })
+      showDeviceNotification(n)
+    })
     // Missed pushes while disconnected: refetch everything this hook covers.
     conn.onreconnected(() => Object.values(MODULE_KEYS).flat().forEach((queryKey) => void qc.invalidateQueries({ queryKey })))
 
@@ -38,4 +45,15 @@ export function useRealtime(enabled: boolean) {
       void started.then(() => conn.stop())
     }
   }, [enabled, qc])
+}
+
+/** OS (desktop) notification from the open page; only when Web Push is unavailable (else the service worker shows it). */
+function showDeviceNotification(n: NotificationDto) {
+  if (webPushActive || typeof Notification === 'undefined' || Notification.permission !== 'granted') return
+  const note = new Notification(n.title, { body: n.message, tag: n.id, icon: '/favicon.svg' })
+  note.onclick = () => {
+    window.focus()
+    if (n.link) openInApp(n.link)
+    note.close()
+  }
 }
