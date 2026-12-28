@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import type { GoalDto, GoalPeriod, GoalStatus } from './api'
 import { GoalFormDialog, type GoalFormMode } from './GoalFormDialog'
-import { DueBadge, ProgressRing } from './widgets'
+import { CheckInButton, DueBadge, GoalMeasure, PaceBadge, ProgressRing, StreakBadge } from './widgets'
 import { activeByUrgency, daysLeft, nextStep, PERIODS, progressOf, useGoals, useUpdateStep } from './queries'
 
 const QUOTES: Key[] = [
@@ -139,7 +139,13 @@ function FocusHero({ goal }: { goal: GoalDto }) {
         <Link className="goal-hero-title" to={`/goals/${goal.id}`}>
           {goal.title}
         </Link>
-        {step ? (
+        {goal.why && <p className="goal-hero-why">💡 {goal.why}</p>}
+        <div className="goal-badges">
+          <PaceBadge goal={goal} />
+          <StreakBadge goal={goal} />
+        </div>
+        <CheckInButton goal={goal} />
+        {goal.type !== 'Milestone' ? null : step ? (
           <div className="goal-hero-next">
             <span>{t('Việc cần làm tiếp:')}</span>
             <strong>{step.title}</strong>
@@ -159,12 +165,12 @@ function FocusHero({ goal }: { goal: GoalDto }) {
   )
 }
 
+/** The title link stretches over the whole card; the check-in control sits above it. */
 function GoalCard({ goal }: { goal: GoalDto }) {
   const step = nextStep(goal)
-  const done = goal.steps.filter((s) => s.isDone).length
   const period = PERIODS.find((p) => p.value === goal.period)!
   return (
-    <Link className={`goal-card period-${goal.period.toLowerCase()} status-${goal.status.toLowerCase()}`} to={`/goals/${goal.id}`}>
+    <article className={`goal-card period-${goal.period.toLowerCase()} status-${goal.status.toLowerCase()}`}>
       <div className="goal-card-top">
         <span className="goal-period">
           <span aria-hidden>{period.icon}</span> {t(period.label)}
@@ -174,10 +180,20 @@ function GoalCard({ goal }: { goal: GoalDto }) {
       <div className="goal-card-main">
         <ProgressRing percent={progressOf(goal)} size={64} />
         <div className="grow">
-          <h3>{goal.title}</h3>
-          {goal.steps.length > 0 && <small className="muted">{t('{done}/{total} chặng', { done, total: goal.steps.length })}</small>}
+          <h3>
+            <Link className="goal-card-link" to={`/goals/${goal.id}`}>
+              {goal.title}
+            </Link>
+          </h3>
+          <GoalMeasure goal={goal} />
         </div>
       </div>
+      {goal.status === 'Active' && (
+        <div className="goal-badges">
+          <PaceBadge goal={goal} />
+          <StreakBadge goal={goal} />
+        </div>
+      )}
       {goal.status === 'Active' && step && (
         <p className="goal-next">
           <span aria-hidden>➜</span> {step.title}
@@ -186,7 +202,8 @@ function GoalCard({ goal }: { goal: GoalDto }) {
       {goal.reminderTime && goal.status === 'Active' && (
         <small className="goal-remind">🔔 {t('Nhắc lúc {time} mỗi ngày', { time: goal.reminderTime.slice(0, 5) })}</small>
       )}
-    </Link>
+      <CheckInButton goal={goal} />
+    </article>
   )
 }
 
