@@ -132,8 +132,8 @@ export function CalendarPage() {
               ›
             </button>
           </div>
-          <h1 className="cal-title">{title}</h1>
-          {events.isFetching && <span className="muted small">{t('Đang tải…')}</span>}
+          {/* loading = dimmed title: an extra "Đang tải…" text pushed the toolbar onto two lines on iPad landscape */}
+          <h1 className="cal-title" aria-busy={events.isFetching}>{title}</h1>
         </div>
         <div className="row">
           <div className="segmented" role="tablist" aria-label={t('Chế độ xem')}>
