@@ -2,12 +2,29 @@ import { t } from '../../i18n'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ConfirmDialog } from '../../components/Dialog'
+import { DateInput } from '../../components/DateInput'
 import { formatDate, parseDateKey } from '../../lib/dates'
 import { usePreferences } from '../account/queries'
 import type { GoalDto, GoalStepDto } from './api'
 import { GoalFormDialog } from './GoalFormDialog'
-import { nextStep, PERIODS, progressOf, useDeleteGoal, useGoals, useSetGoalStatus, useUpdateStep } from './queries'
-import { DueBadge, ProgressRing } from './widgets'
+import {
+  checkInOn,
+  forecastOf,
+  formatValue,
+  nextStep,
+  PERIODS,
+  progressOf,
+  streakOf,
+  todayKey,
+  TYPES,
+  useCheckIn,
+  useDeleteGoal,
+  useGoals,
+  useRemoveCheckIn,
+  useSetGoalStatus,
+  useUpdateStep,
+} from './queries'
+import { CheckInButton, CheckInHeatmap, DueBadge, GoalMeasure, PaceBadge, ProgressRing, StreakBadge, TargetChart } from './widgets'
 
 /** /goals/:id: one goal with its details, plan and steps. */
 export function GoalDetailPage() {
@@ -39,8 +56,9 @@ export function GoalDetailPage() {
     )
 
   const period = PERIODS.find((p) => p.value === goal.period)!
+  const type = TYPES.find((x) => x.value === goal.type)!
   const done = goal.steps.filter((s) => s.isDone).length
-  const allDone = goal.steps.length > 0 && done === goal.steps.length
+  const allDone = progressOf(goal) === 100
   const next = nextStep(goal)
   const busy = setStatus.isPending
 
@@ -52,15 +70,19 @@ export function GoalDetailPage() {
         <ProgressRing percent={progressOf(goal)} size={120} />
         <div className="goal-hero-body">
           <span className="goal-hero-label">
-            <span aria-hidden>{period.icon}</span> {t(period.label)} · {fmt(goal.startDate)} → {fmt(goal.dueDate)}
+            <span aria-hidden>{type.icon}</span> {t(type.label)} · <span aria-hidden>{period.icon}</span> {t(period.label)} · {fmt(goal.startDate)} → {fmt(goal.dueDate)}
           </span>
           <h1 className="goal-hero-title">{goal.title}</h1>
-          <div className="row">
+          {goal.why && <p className="goal-hero-why">💡 {goal.why}</p>}
+          <div className="row wrap">
             <DueBadge goal={goal} />
+            <PaceBadge goal={goal} />
+            <StreakBadge goal={goal} />
             {goal.reminderTime && goal.status === 'Active' && (
               <small>🔔 {t('Nhắc lúc {time} mỗi ngày', { time: goal.reminderTime.slice(0, 5) })}</small>
             )}
           </div>
+          <CheckInButton goal={goal} />
         </div>
         <div className="goal-hero-actions">
           {goal.status === 'Active' ? (
@@ -90,13 +112,15 @@ export function GoalDetailPage() {
 
       {allDone && goal.status === 'Active' && (
         <div className="goal-celebrate" role="status">
-          <span aria-hidden>🎉</span> {t('Tuyệt vời! Bạn đã hoàn thành mọi chặng.')}
+          <span aria-hidden>🎉</span> {goal.type === 'Milestone' ? t('Tuyệt vời! Bạn đã hoàn thành mọi chặng.') : t('Tuyệt vời! Bạn đã chạm đích.')}
           <button className="btn-primary" disabled={busy} onClick={() => setStatus.mutate({ id: goal.id, status: 'Completed' })}>
             {t('Đánh dấu hoàn thành')}
           </button>
         </div>
       )}
       {(toggle.isError || setStatus.isError) && <p className="form-error">{t('Không lưu được, vui lòng thử lại.')}</p>}
+
+      <TrackingCard goal={goal} fmt={fmt} />
 
       <div className="goal-detail-grid">
         <div className="stack-lg">
@@ -115,7 +139,11 @@ export function GoalDetailPage() {
             <h2>✅ {t('Các chặng')}</h2>
             {goal.steps.length > 0 && <small className="muted">{t('{done}/{total} chặng', { done, total: goal.steps.length })}</small>}
           </div>
-          {goal.steps.length === 0 && <p className="muted">{t('Chưa có chặng nào. Bấm “Sửa” để chia nhỏ mục tiêu.')}</p>}
+          {goal.steps.length === 0 && (
+            <p className="muted">
+              {goal.type === 'Milestone' ? t('Chưa có chặng nào. Bấm “Sửa” để chia nhỏ mục tiêu.') : t('Không bắt buộc: thêm chặng nếu muốn chia nhỏ mục tiêu.')}
+            </p>
+          )}
           <ol className="step-timeline">
             {goal.steps.map((s) => (
               <StepItem key={s.id} goal={goal} step={s} isNext={s === next} due={s.dueDate && fmt(s.dueDate)} />
@@ -134,6 +162,113 @@ export function GoalDetailPage() {
         onConfirm={() => remove.mutate(goal.id, { onSuccess: () => navigate('/goals', { replace: true }) })}
       />
     </div>
+  )
+}
+
+/** Check-in history: chart (target goals), heatmap, back-filling a day, and the latest entries. */
+function TrackingCard({ goal, fmt }: { goal: GoalDto; fmt: (key: string) => string }) {
+  const forecast = forecastOf(goal)
+  const remove = useRemoveCheckIn()
+  const streak = streakOf(goal)
+  const recent = goal.checkIns.slice(-10).reverse()
+  const late = forecast && forecast > parseDateKey(goal.dueDate)!
+  return (
+    <section className="card goal-tracking">
+      <div className="row-between wrap">
+        <h2>📊 {t('Theo dõi')}</h2>
+        <small className="muted">
+          {t('{n} ngày đã check-in', { n: goal.checkIns.length })}
+          {streak > 0 && ` · 🔥 ${t('chuỗi {n} ngày', { n: streak })}`}
+        </small>
+      </div>
+      <GoalMeasure goal={goal} />
+      {goal.type === 'Target' && <TargetChart goal={goal} />}
+      {forecast && (
+        <p className={late ? 'goal-forecast late' : 'goal-forecast'}>
+          {late
+            ? t('Với tốc độ hiện tại, bạn sẽ đạt đích vào {date}, trễ hạn. Hãy tăng tốc một chút!', { date: formatDate(forecast) })
+            : t('Với tốc độ hiện tại, bạn sẽ đạt đích vào {date}.', { date: formatDate(forecast) })}
+        </p>
+      )}
+      <CheckInHeatmap goal={goal} />
+      {goal.status === 'Active' && <CheckInForm goal={goal} />}
+      {recent.length > 0 && (
+        <ul className="checkin-log">
+          {recent.map((c) => (
+            <li key={c.date}>
+              <strong>{fmt(c.date)}</strong>
+              {c.value != null && (
+                <span className="checkin-value">
+                  {goal.isCumulative ? '+' : ''}
+                  {formatValue(c.value)} {goal.unit}
+                </span>
+              )}
+              <span className="grow">{c.note}</span>
+              {goal.status === 'Active' && (
+                <button
+                  type="button"
+                  className="icon-btn"
+                  aria-label={t('Xóa check-in ngày {date}', { date: fmt(c.date) })}
+                  disabled={remove.isPending}
+                  onClick={() => remove.mutate({ id: goal.id, date: c.date })}
+                >
+                  ×
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+/** Check in any day from the start until today, with a value (target goals) and a note. */
+function CheckInForm({ goal }: { goal: GoalDto }) {
+  const check = useCheckIn()
+  const [date, setDate] = useState(todayKey)
+  const [value, setValue] = useState('')
+  const [note, setNote] = useState('')
+  const n = Number(value.replace(',', '.'))
+  const needsValue = goal.type === 'Target'
+  const valid = !!date && (!needsValue || (value.trim() !== '' && Number.isFinite(n)))
+  const existing = checkInOn(goal, date)
+  const save = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!valid) return
+    check.mutate(
+      { id: goal.id, date, value: needsValue ? n : null, note: note.trim() || null },
+      { onSuccess: () => { setValue(''); setNote('') } },
+    )
+  }
+  return (
+    <form className="checkin-form" onSubmit={save}>
+      <DateInput aria-label={t('Ngày')} min={goal.startDate} max={todayKey()} value={date} onChange={setDate} />
+      {needsValue && (
+        <input
+          type="text"
+          inputMode="decimal"
+          className="checkin-form-value"
+          aria-label={goal.isCumulative ? t('Thêm ({unit})', { unit: goal.unit ?? '' }) : t('Giá trị ({unit})', { unit: goal.unit ?? '' })}
+          placeholder={goal.isCumulative ? t('+ {unit}', { unit: goal.unit ?? '' }) : (goal.unit ?? '')}
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+        />
+      )}
+      <input
+        type="text"
+        className="grow"
+        maxLength={1000}
+        aria-label={t('Ghi chú')}
+        placeholder={t('Hôm nay bạn đã làm gì? (không bắt buộc)')}
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+      />
+      <button className="btn-primary btn-sm" disabled={!valid || check.isPending}>
+        {existing ? t('Cập nhật') : t('Check-in')}
+      </button>
+      {check.isError && <small className="form-error">{t('Không lưu được, vui lòng thử lại.')}</small>}
+    </form>
   )
 }
 
