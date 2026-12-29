@@ -5,11 +5,11 @@ import { JARS, type TransactionDto, type TransactionType } from './api'
 import { formatAmountTyping, formatMoney, parseAmount } from '../../lib/money'
 import { usePreferences } from '../account/queries'
 import { MonthSwitcher } from './components'
-import { monthRange, useCategories, useSummary, useTransactions } from './queries'
+import { monthRange, useCards, useCategories, useSummary, useTransactions } from './queries'
 import { TransactionDialog, type TransactionDialogMode } from './TransactionDialog'
 import { Select } from '../../components/Select'
 
-const PAGE_SIZE = 30
+export const PAGE_SIZE = 30
 
 function useDebounced<T>(value: T, ms: number) {
   const [v, setV] = useState(value)
@@ -24,7 +24,6 @@ function useDebounced<T>(value: T, ms: number) {
 export function TransactionsTab({ month, jarMode, onMonthChange }: { month: string; jarMode: boolean; onMonthChange: (m: string) => void }) {
   const prefs = usePreferences().data
   const currency = prefs?.currency ?? 'VND'
-  const dateFormat = prefs?.dateFormat
   const { from, to } = monthRange(month)
 
   const [type, setType] = useState<TransactionType | ''>('')
@@ -48,6 +47,7 @@ export function TransactionsTab({ month, jarMode, onMonthChange }: { month: stri
   }
 
   const { data: categories = [] } = useCategories(true)
+  useCards() // loaded before the dialog opens, so it can preselect the last used card
   const summary = useSummary(from, to)
   const list = useTransactions({
     from, to, type: type || undefined, categoryId: categoryId || undefined, q: q || undefined,
@@ -55,8 +55,6 @@ export function TransactionsTab({ month, jarMode, onMonthChange }: { month: stri
   })
 
   const items = list.data?.items ?? []
-  const totalPages = list.data ? Math.max(1, Math.ceil(list.data.totalCount / PAGE_SIZE)) : 1
-  const groups = groupByDate(items)
   const filtered = !!(type || categoryId || q || min || max)
   const s = summary.data
 
@@ -121,53 +119,10 @@ export function TransactionsTab({ month, jarMode, onMonthChange }: { month: stri
             )}
           </div>
         )}
-        {groups.map(([date, txs]) => {
-          const d = parseDateKey(date)!
-          const dayNet = txs.reduce((sum, t) => sum + (t.type === 'Income' ? t.amount : -t.amount), 0)
-          return (
-            <div key={date} className="tx-group">
-              <div className="tx-date">
-                <span>{weekdayName(d, 'long')}, {formatDate(d, dateFormat)}</span>
-                <span className={dayNet >= 0 ? 'amount-income' : 'amount-expense'}>
-                  {formatMoney(dayNet, txs[0].currencyCode, { signed: true })}
-                </span>
-              </div>
-              <ul className="tx-list">
-                {txs.map((t) => (
-                  <li key={t.id}>
-                    <button className="tx-row" onClick={() => setDialog({ kind: 'edit', tx: t })}>
-                      <span className="cat-badge" style={{ background: t.categoryColor }} aria-hidden>
-                        {tx(t.categoryName).charAt(0)}
-                      </span>
-                      <span className="tx-main">
-                        <strong>{t.description || tx(t.categoryName)}</strong>
-                        <small className="muted">
-                          {[
-                            t.description && tx(t.categoryName),
-                            jarMode && t.type === 'Expense' && (t.jar ? tr('Hũ {name}', { name: tr(JARS[t.jar].label) }) : tr('Chưa xếp hũ')),
-                            t.note,
-                          ].filter(Boolean).join(' · ')}
-                        </small>
-                      </span>
-                      <span className={`tx-amount ${t.type === 'Income' ? 'amount-income' : 'amount-expense'}`}>
-                        {formatMoney(t.type === 'Income' ? t.amount : -t.amount, t.currencyCode, { signed: true })}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )
-        })}
+        <TransactionGroups items={items} jarMode={jarMode} onOpen={(x) => setDialog({ kind: 'edit', tx: x })} />
       </section>
 
-      {totalPages > 1 && (
-        <nav className="pager" aria-label={t('Phân trang')}>
-          <button className="btn-ghost" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>{t('← Trước')}</button>
-          <span className="muted">{t('Trang {page}/{pages} · {count} giao dịch', { page, pages: totalPages, count: list.data?.totalCount ?? 0 })}</span>
-          <button className="btn-ghost" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>{t('Sau →')}</button>
-        </nav>
-      )}
+      <Pager page={page} total={list.data?.totalCount ?? 0} onChange={setPage} />
 
       <TransactionDialog mode={dialog} currency={currency} jarMode={jarMode} onClose={() => setDialog(null)} />
     </div>
@@ -181,6 +136,66 @@ export function Stat({ label, value, tone, hint }: { label: string; value: strin
       <strong className={tone ? `amount-${tone}` : undefined}>{value}</strong>
       {hint && <small className="muted">{hint}</small>}
     </div>
+  )
+}
+
+/** Transactions grouped by day; a row opens its transaction. */
+export function TransactionGroups({ items, jarMode, onOpen }: { items: TransactionDto[]; jarMode: boolean; onOpen: (x: TransactionDto) => void }) {
+  const dateFormat = usePreferences().data?.dateFormat
+  return (
+    <>
+      {groupByDate(items).map(([date, txs]) => {
+        const d = parseDateKey(date)!
+        const dayNet = txs.reduce((sum, t) => sum + (t.type === 'Income' ? t.amount : t.type === 'Expense' ? -t.amount : 0), 0)
+        return (
+          <div key={date} className="tx-group">
+            <div className="tx-date">
+              <span>{weekdayName(d, 'long')}, {formatDate(d, dateFormat)}</span>
+              <span className={dayNet >= 0 ? 'amount-income' : 'amount-expense'}>
+                {formatMoney(dayNet, txs[0].currencyCode, { signed: true })}
+              </span>
+            </div>
+            <ul className="tx-list">
+              {txs.map((t) => (
+                <li key={t.id}>
+                  <button className="tx-row" onClick={() => onOpen(t)}>
+                    <span className="cat-badge" style={{ background: t.categoryColor }} aria-hidden>
+                      {tx(t.categoryName).charAt(0)}
+                    </span>
+                    <span className="tx-main">
+                      <strong>{t.type === 'CardPayment' ? tr('Thanh toán thẻ {name}', { name: t.cardName ?? '' }) : t.description || tx(t.categoryName)}</strong>
+                      <small className="muted">
+                        {[
+                          t.description && tx(t.categoryName),
+                          t.type === 'CardPayment' ? tr('Không tính vào tổng chi') : t.cardName,
+                          jarMode && t.type === 'Expense' && (t.jar ? tr('Hũ {name}', { name: tr(JARS[t.jar].label) }) : tr('Chưa xếp hũ')),
+                          t.note,
+                        ].filter(Boolean).join(' · ')}
+                      </small>
+                    </span>
+                    <span className={`tx-amount ${t.type === 'Income' ? 'amount-income' : t.type === 'Expense' ? 'amount-expense' : 'muted'}`}>
+                      {formatMoney(t.type === 'Expense' ? -t.amount : t.amount, t.currencyCode, { signed: t.type !== 'CardPayment' })}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )
+      })}
+    </>
+  )
+}
+
+export function Pager({ page, total, onChange }: { page: number; total: number; onChange: (page: number) => void }) {
+  const totalPages = Math.ceil(total / PAGE_SIZE)
+  if (totalPages <= 1) return null
+  return (
+    <nav className="pager" aria-label={t('Phân trang')}>
+      <button className="btn-ghost" disabled={page <= 1} onClick={() => onChange(page - 1)}>{t('← Trước')}</button>
+      <span className="muted">{t('Trang {page}/{pages} · {count} giao dịch', { page, pages: totalPages, count: total })}</span>
+      <button className="btn-ghost" disabled={page >= totalPages} onClick={() => onChange(page + 1)}>{t('Sau →')}</button>
+    </nav>
   )
 }
 
