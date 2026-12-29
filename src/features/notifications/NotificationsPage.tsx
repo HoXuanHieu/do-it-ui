@@ -16,10 +16,11 @@ const TYPE_LABEL: Record<NotificationType, Key> = {
   BudgetAlert: 'Ngân sách',
   GoalReminder: 'Mục tiêu',
   HealthCheckIn: 'Sức khỏe',
+  CardReminder: 'Thẻ tín dụng',
 }
 
 // Deadline-style reminders the user should not miss.
-const IMPORTANT: ReadonlySet<NotificationType> = new Set(['EventReminder', 'GoalReminder', 'BudgetAlert', 'Security'])
+const IMPORTANT: ReadonlySet<NotificationType> = new Set(['EventReminder', 'GoalReminder', 'BudgetAlert', 'CardReminder', 'Security'])
 
 function relativeTime(iso: string, now: number) {
   const rtf = new Intl.RelativeTimeFormat(locale(), { numeric: 'auto' })
